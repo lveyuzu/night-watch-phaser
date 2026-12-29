@@ -1,62 +1,80 @@
 import Phaser from 'phaser';
+import { W, H, C, ICONS } from '../config/game.js';
+import LAYERS from '../config/anomaly-layers.json';
+import audio, { SOUNDS } from '../systems/AudioManager.js';
+import { makeFxTextures } from '../ui/Fx.js';
 
 export default class Boot extends Phaser.Scene {
   constructor() { super('Boot'); }
 
   preload() {
-    const loading = this.add.text(480, 270, 'INITIALISING SECURITY SYSTEMS…', {
-      fontFamily: 'Arial, sans-serif', fontSize: '16px', color: '#b7c8c1', letterSpacing: 1
+    const bar = this.add.graphics();
+    const label = this.add.text(W / 2, H / 2 - 24, 'INITIALISING CAMERA NETWORK', {
+      fontFamily: '"VT323", monospace', fontSize: '24px', color: C.dim
     }).setOrigin(0.5);
+    this.load.on('progress', (v) => {
+      bar.clear();
+      bar.lineStyle(1, C.line, 1).strokeRect(W / 2 - 160, H / 2 + 4, 320, 10);
+      bar.fillStyle(C.greenN, 1).fillRect(W / 2 - 158, H / 2 + 6, 316 * v, 6);
+    });
     this.load.on('loaderror', (file) => {
-      loading.setText(`MISSING ASSET  /  ${file.key}`);
-      console.warn(`[WARD 9] Missing ${file.src}`);
+      label.setText(`MISSING ASSET: ${file.key}`).setColor(C.red);
+      console.warn(`[WARD 09] Missing ${file.src}`);
     });
 
     for (let i = 0; i < 4; i++) this.load.image(`cam${i}`, `assets/cams/cam${i}.jpg`);
-    this.load.image('creature', 'assets/cams/creature.png');
+    this.load.image('patient', 'assets/entity/patient.png');
+    this.load.image('silhouette', 'assets/cams/silhouette.png');
     this.load.image('jumpscare', 'assets/cams/jumpscare.png');
+    this.load.image('knocker', 'assets/cams/knockingcamera.png');
+    this.load.spritesheet('osd', 'assets/ui/osd-icons.png', { frameWidth: 16, frameHeight: 16 });
 
-    const base = 'assets/facility/';
-    [
-      ['pfloor', 'Tiles/floor_metal_plate_v2.png'],
-      ['ofloor', 'Tiles/floor_grated.png'],
-      ['pwall', 'Tiles/wall_front_left.png'],
-      ['pdoor', 'Doors/door_auto_close.png'],
-      ['pbox', 'Props/prop_electrical_box.png'],
-      ['plight', 'Props/emergency_light_on.png'],
-      ['psign', 'Props/prop_warning_signs_do_not_enter.png'],
-      ['pblood', 'Decals/decal_blood_1.png'],
-      ['asset-emergency-on', 'Props/emergency_light_on.png'],
-      ['asset-emergency-off', 'Props/emergency_light_off.png'],
-      ['asset-electrical-box', 'Props/prop_electrical_box.png'],
-      ['asset-lab-bench', 'Props/prop_lab_bench.png'],
-      ['asset-metal-shelf', 'Props/prop_metal_shelf.png'],
-      ['asset-sign', 'Props/prop_warning_signs_CAUTION.png'],
-      ['asset-door-open', 'Doors/door_auto_open.png'],
-      ['asset-debris', 'Decals/prop_debris_scatter.png'],
-      ['asset-leak', 'Decals/decal_old_leak_stain_1.png'],
-      ['asset-door-broken', 'Doors/door_auto_broken.png'],
-      ['asset-pipe', 'Props/prop_pipe.png'],
-      ['asset-biohazard', 'Props/prop_warning_signs_BIOHAZARD.png'],
-      ['asset-radiation', 'Props/prop_warning_signs_RADIATION.png'],
-      ['asset-slime', 'Decals/decal_slime_puddle_1.png'],
-      ['asset-quarantine', 'Decals/decal_quarantine_stripe_1.png']
-    ].forEach(([key, file]) => this.load.image(key, base + file));
+    for (const layers of Object.values(LAYERS)) {
+      for (const l of layers) this.load.image(l.key, `assets/anomalies/${l.key}.png`);
+    }
+    for (const key of SOUNDS) this.load.audio(key, `assets/audio/${key}.ogg`);
   }
 
   create() {
-    
-    const graphics = this.make.graphics({ add: false });
-    const pixel = (color, x, y, w, h) => graphics.fillStyle(color, 1).fillRect(x, y, w, h);
-    pixel(0x30403c, 2, 0, 8, 3); pixel(0x20302c, 1, 3, 10, 1);
-    pixel(0xd2b48c, 3, 4, 6, 4); pixel(0x1a1a1a, 4, 5, 1, 1); pixel(0x1a1a1a, 7, 5, 1, 1);
-    pixel(0x4a6a80, 2, 8, 8, 6); pixel(0x222a30, 2, 14, 3, 4); pixel(0x222a30, 7, 14, 3, 4);
-    graphics.generateTexture('guard', 12, 18); graphics.clear();
-    pixel(0x050505, 4, 0, 8, 8); pixel(0x050505, 2, 8, 12, 22);
-    pixel(0x050505, 0, 10, 3, 18); pixel(0x050505, 13, 10, 3, 18);
-    pixel(0xcc2222, 5, 3, 2, 2); pixel(0xcc2222, 9, 3, 2, 2);
-    pixel(0x050505, 3, 30, 4, 10); pixel(0x050505, 9, 30, 4, 10);
-    graphics.generateTexture('patient', 16, 40);
+    // Name the icon frames so code can say icon(scene, x, y, 'lamp').
+    const tex = this.textures.get('osd');
+    ICONS.forEach((name, i) => tex.add(name, 0, i * 16, 0, 16, 16));
+    makeFxTextures(this);
+    this.makeScrawl('scrawl-me', 'IT IS ME');
+    this.makeScrawl('scrawl-in', 'LET ME IN');
+    audio.attach(this.game);
     this.scene.start('Menu');
+  }
+
+  /** Smeared handwriting for wall-writing anomalies: jittered letters with drips. */
+  makeScrawl(key, str) {
+    if (this.textures.exists(key)) return;
+    const w = 40 + str.length * 46, h = 120;
+    const c = this.textures.createCanvas(key, w, h), x = c.getContext();
+    let seed = str.length * 977;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    x.textBaseline = 'middle';
+    let px = 20;
+    for (const ch of str) {
+      const size = 50 + rnd() * 14;
+      x.save();
+      x.translate(px, 46 + (rnd() - 0.5) * 10);
+      x.rotate((rnd() - 0.5) * 0.25);
+      x.font = `${size}px "Special Elite", monospace`;
+      // Two offset passes read as paint dragged by a finger.
+      x.fillStyle = 'rgba(22,18,16,0.55)';
+      x.fillText(ch, 2, 2);
+      x.fillStyle = 'rgba(14,11,10,0.9)';
+      x.fillText(ch, 0, 0);
+      x.restore();
+      if (ch !== ' ' && rnd() < 0.55) {
+        const dx = px + 8 + rnd() * 20, len = 12 + rnd() * 50;
+        x.fillStyle = 'rgba(14,11,10,0.8)';
+        x.fillRect(dx, 58, 2 + rnd() * 2, len);
+        x.beginPath(); x.arc(dx + 1.5, 58 + len, 2.5, 0, Math.PI * 2); x.fill();
+      }
+      px += ch === ' ' ? 26 : 34 + rnd() * 10;
+    }
+    c.refresh();
   }
 }

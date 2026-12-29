@@ -1,19 +1,19 @@
-// THE PATIENT only advances when the player makes a mistake or misses a dangerous anomaly.
-// Stage 0..3 are visible on their corresponding camera. Stage 4 reaches the office.
+// THE PATIENT. It never moves on a timer: only player mistakes move it closer.
+// Stages 1..3 are drawn on cameras (config PATIENT_STAGES); stage 4 is the office door.
 export default class EntityAI {
-  constructor() {
-    this.stage = 0;
-    this.ev = [];
-    this.aggro = 0;
+  constructor(stage = 0) {
+    this.stage = stage;
+    this.events = [];       // drained by the scene: 'moved' | 'arrived'
   }
 
   mistake() {
     if (this.stage >= 4) return;
     this.stage += 1;
-    this.ev.push(this.stage >= 4 ? 'arrived' : 'moved');
+    this.events.push(this.stage >= 4 ? 'arrived' : 'moved');
   }
 
-  update() {
-    // Deliberately no autonomous movement: only mistakes move it closer.
-  }
+  /** Survived the door: it falls back down the hall. */
+  repel() { this.stage = 2; }
+
+  drain() { return this.events.splice(0); }
 }

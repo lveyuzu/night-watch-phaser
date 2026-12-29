@@ -1,68 +1,87 @@
-// Each camera can hold one live anomaly. Dangerous anomalies must be reported;
-// ordinary environmental changes should be confirmed as normal.
-export const TYPES = [
-  { id: 'bed', cam: 0, d: 1, n: 'A patient is sitting up in the empty bed' },
-  { id: 'wheel', cam: 0, d: 1, n: 'The equipment bench has shifted from its marked position' },
-  { id: 'flicker', cam: 0, d: 1, n: 'The ward light is flickering' },
-  { id: 'box', cam: 0, d: 0, n: 'A wall-mounted control box has appeared beside the bed' },
-  { id: 'biohazard', cam: 0, d: 1, n: 'A biohazard placard has appeared on the wall' },
-  { id: 'figure', cam: 1, d: 1, n: 'A figure is standing at the corridor end' },
-  { id: 'door', cam: 1, d: 1, n: 'The fire door is open' },
-  { id: 'brokenDoor', cam: 1, d: 1, n: 'The fire door is damaged' },
-  { id: 'pipe', cam: 1, d: 0, n: 'A maintenance pipe is visible beside the corridor' },
-  { id: 'doll', cam: 1, d: 1, n: 'Something is sitting on the floor' },
-  { id: 'leak', cam: 1, d: 0, n: 'A leak has spread beneath the pipe' },
-  { id: 'chair', cam: 2, d: 1, n: 'The storage rack has shifted into the walkway' },
-  { id: 'sky', cam: 2, d: 1, n: 'The ceiling light is glowing red' },
-  { id: 'flicker', cam: 2, d: 1, n: 'The corridor lights are flickering' },
-  { id: 'paper', cam: 2, d: 0, n: 'A warning notice has fallen' },
-  { id: 'slime', cam: 2, d: 1, n: 'An unfamiliar green spill has appeared' },
-  { id: 'radiation', cam: 2, d: 1, n: 'A radiation warning sign has appeared' },
-  { id: 'refl', cam: 3, d: 1, n: 'A person is reflected in the glass' },
-  { id: 'crier', cam: 3, d: 1, n: 'Someone is crying in the washroom' },
-  { id: 'twin', cam: 3, d: 1, n: 'A second figure is behind the stalls' },
-  { id: 'moth', cam: 3, d: 0, n: 'A moth is near the ceiling light' },
-  { id: 'quarantine', cam: 3, d: 0, n: 'A quarantine strip is lying on the floor' }
-];
+// Spawns anomalies from the configured pool and judges reports.
+// Pure logic: no Phaser objects, so the scene owns all presentation.
+import { ANOMALIES } from '../config/anomalies.js';
 
 export default class AnomalyManager {
-  constructor() {
-    this.active = {};
-    this.t = 2.5;
-    this.fresh = null;
+  /** night: a NIGHTS entry from config/game.js */
+  constructor(night) {
+    this.night = night;
+    this.active = {};             // cam -> { ...def, age }
+    this.timer = night.first;
+    this.recent = [];             // last ids, avoided when picking
+    this.spawned = [];            // drained by the scene for cues
+    this.pool = ANOMALIES.filter((a) => night.cats.includes(a.cat));
+    this.suspended = false;       // breaker down: nothing new appears
   }
 
-  spawn(hr, stage) {
-    const free = [0, 1, 2, 3].filter((cam) => !this.active[cam]);
-    if (!free.length) return;
-    const cam = free[Math.floor(Math.random() * free.length)];
-    const dangerousChance = Math.min(0.78, 0.58 + hr * 0.035);
-    const dangerous = Math.random() < dangerousChance;
-    let pool = TYPES.filter((item) => item.cam === cam && item.d === (dangerous ? 1 : 0));
-    if (stage >= 3) pool = pool.filter((item) => item.id !== 'twin');
-    if (!pool.length) pool = TYPES.filter((item) => item.cam === cam);
-    if (!pool.length) return;
-    const anomaly = { ...pool[Math.floor(Math.random() * pool.length)], age: 0 };
-    this.active[cam] = anomaly;
-    this.fresh = anomaly;
-  }
+  get count() { return Object.keys(this.active).length; }
 
-  update(dt, hr, stage) {
-    const missed = [];
-    for (const key of Object.keys(this.active)) {
-      const anomaly = this.active[key];
-      anomaly.age += dt;
-      const lifetime = anomaly.d ? 15.5 : 17.5;
-      if (anomaly.age >= lifetime) {
-        if (anomaly.d) missed.push(anomaly);
-        delete this.active[key];
-      }
+  /** force: { id } spawns that anomaly regardless of limits (debug / scripted events). */
+  spawn(hour, viewing, force = null) {
+    if (force) {
+      const def = this.pool.find((a) => a.id === force.id);
+      if (!def) return null;
+      const a = { ...def, age: 0 };
+      this.active[a.cam] = a;
+      this.spawned.push(a);
+      return a;
     }
-    this.t -= dt;
-    if (this.t <= 0) {
-      this.spawn(hr, stage);
-      this.t = 3.6 + Math.random() * 0.8;
+    const free = [0, 1, 2, 3].filter((c) => !this.active[c]);
+    if (!free.length || this.count >= this.night.maxActive) return null;
+    // Prefer a camera the player is not looking at: changes happen off-screen.
+    const offscreen = free.filter((c) => c !== viewing);
+    const cams = offscreen.length ? offscreen : free;
+    const cam = cams[Math.floor(Math.random() * cams.length)];
+    let pool = this.pool.filter((a) => a.cam === cam && !this.recent.includes(a.id));
+    // Early hours lean on the obvious changes; eyes and sounds come later.
+    const plain = pool.filter((a) => !a.eyes);
+    if (hour < 2 && plain.length) pool = plain;
+    // Vary what the player is looking for: avoid the category that spawned last.
+    const fresh = pool.filter((a) => a.cat !== this.lastCat);
+    if (fresh.length) pool = fresh;
+    if (!pool.length) pool = this.pool.filter((a) => a.cam === cam);
+    if (!pool.length) return null;
+    const a = { ...pool[Math.floor(Math.random() * pool.length)], age: 0 };
+    this.active[cam] = a;
+    this.lastCat = a.cat;
+    this.recent.push(a.id);
+    if (this.recent.length > 6) this.recent.shift();
+    this.spawned.push(a);
+    return a;
+  }
+
+  /** Returns anomalies that expired unreported this frame. */
+  update(dt, hour, viewing) {
+    const missed = [];
+    for (const cam of Object.keys(this.active)) {
+      const a = this.active[cam];
+      a.age += dt;
+      // An approaching figure only moves while nobody is watching its camera.
+      if (a.approach && Number(cam) !== viewing) {
+        a.stepT = (a.stepT || 0) + dt;
+        if (a.stepT > 7 && (a.step || 0) < a.approach.length - 1) { a.step = (a.step || 0) + 1; a.stepT = 0; }
+      }
+      if (a.age >= this.night.life) { missed.push(a); delete this.active[cam]; }
+    }
+    if (this.suspended) return missed;
+    this.timer -= dt;
+    if (this.timer <= 0) {
+      this.spawn(hour, viewing);
+      const [lo, hi] = this.night.spawn;
+      // Gaps shrink a little each hour.
+      this.timer = (lo + Math.random() * (hi - lo)) * (1 - hour * 0.04);
     }
     return missed;
   }
+
+  /** 'correct' | 'wrong' (anomaly there, wrong category) | 'false' (nothing there) */
+  judge(cam, cat) {
+    const a = this.active[cam];
+    if (!a) return { result: 'false' };
+    if (a.cat !== cat) return { result: 'wrong', a };
+    delete this.active[cam];
+    return { result: 'correct', a };
+  }
+
+  clear(cam) { delete this.active[cam]; }
 }

@@ -1,17 +1,37 @@
-# WARD 09 — Audio credits & setup
+# Sound, fonts and asset credits
 
-This build does **not** synthesize voices, footsteps, or the jumpscare. The sound hooks use creator-submitted recordings from CC0 sources. The CC0 license allows reuse and modification; keep these source notes with the project anyway.
+All audio ships in `public/assets/audio/` and is built by `tools/build_audio.py`. Nothing streams from a third-party site at runtime.
 
-## Included as remote streams
+## Recorded sources (CC0, OpenGameArt)
 
-- **Footsteps** — GboxMikeFozzy, “Footsteps” (OpenGameArt). The creator describes these as self-recorded subway footsteps, cleaned in Audacity. CC0. The game randomly selects among the six OGG variations.
-  - Source: https://opengameart.org/content/footsteps-0
-- **Door movement** — Oiboo, “Door Open SFX” (OpenGameArt). CC0.
-  - Source: https://opengameart.org/content/door-open-sfx
-- **Jumpscare scream** — WuxiaScrub, “Female high-pitched scream SFX” (OpenGameArt). Four human-voice scream pitches in an OGG file. CC0; no attribution required.
-  - Source: https://opengameart.org/content/female-high-pitched-scream-sfx
-- **Low horror ambience** — techiew, “Ambient horror” (OpenGameArt). CC0.
-  - Source: https://opengameart.org/content/ambient-horror
+| Source | Creator | Used for |
+| --- | --- | --- |
+| [Footsteps](https://opengameart.org/content/footsteps-0) | GboxMikeFozzy | `step1-6` (guard); slowed and reverbed into `stalk1-3` (the Patient) |
+| [Door Open SFX](https://opengameart.org/content/door-open-sfx) | Oiboo | `door`; slowed into `groan` and reversed into `swell` |
+| [Female high-pitched scream SFX](https://opengameart.org/content/female-high-pitched-scream-sfx) | WuxiaScrub | slowed and filtered into the distant `wail` |
+| [Ambient horror](https://opengameart.org/content/ambient-horror) | techiew | `amb_drone` |
 
-The four sources above are requested directly from OpenGameArt at runtime. Internet access is needed for these remote streams. If the site blocks audio in your browser or network, download the files from their source pages and place them under `public/assets/audio/`; see the filename list in `src/systems/AudioManager.js`.
+CC0 requires no attribution. These credits are kept anyway.
 
+## Recorded sources (CC-BY 3.0, attribution required)
+
+| Source | Creator | Used for |
+| --- | --- | --- |
+| [25 spooky sound effects](https://opengameart.org/content/25-spooky-sound-effects) | bart (http://opengameart.org) | `stinger` (jumpscare): `scream2.wav` (1.5 s from 0.25 s in) with `doorslam.wav` on the impact; trimmed, levelled and faded only |
+
+License: [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). The author asks that the credit include a link back to http://opengameart.org. This credit must ship with the game; it is also shown in HOW TO PLAY.
+
+## Synthesized in `tools/build_audio.py`
+
+`amb_hum` (fluorescent/mains hum), `amb_hiss` (tape hiss), `switch`, `static`, `static_long`, `click`, `stamp`, `buzz`, `breaker`, `knock`, `phone` (bell), `intercom`, `breath`, `heart`, `dawn`. These are original to this project.
+
+## Fonts
+
+- **VT323** by Peter Hull. SIL Open Font License 1.1. See `public/assets/fonts/VT323-OFL.txt`.
+- **Special Elite** by Astigmatic. Apache License 2.0. See `public/assets/fonts/SpecialElite-LICENSE.txt`.
+
+## Art
+
+- The four camera photos, `silhouette.png`, `jumpscare.png` and `knockingcamera.png` came with the original project and are unchanged. Anomaly overlays, stains and the Patient cut-out are made from those images by `tools/bake_anomalies.py`.
+- The OSD icon sheet (`public/assets/ui/osd-icons.png`) is original pixel art, drawn with the codixel tool (`tools/osd-icons.cjs`).
+- The HorrorSciFi facility pack is no longer used in game. It is kept in `art-source/facility/`. Keep the pack's own license with it if you ever ship it.
