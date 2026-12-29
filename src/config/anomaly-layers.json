@@ -1,0 +1,157 @@
+{
+ "ward_windows": [
+  {
+   "key": "ward_windows_0",
+   "x": 20,
+   "y": 0
+  }
+ ],
+ "ward_door": [
+  {
+   "key": "ward_door_0",
+   "x": 506,
+   "y": 136
+  }
+ ],
+ "ward_stand": [
+  {
+   "key": "ward_stand_0",
+   "x": 52,
+   "y": 376
+  }
+ ],
+ "ward_lamp": [
+  {
+   "key": "ward_lamp_0",
+   "x": 412,
+   "y": 0
+  }
+ ],
+ "ward_cup": [
+  {
+   "key": "ward_cup_0",
+   "x": 168,
+   "y": 280
+  }
+ ],
+ "corr_lamp": [
+  {
+   "key": "corr_lamp_0",
+   "x": 392,
+   "y": 130
+  },
+  {
+   "key": "corr_lamp_1",
+   "x": 420,
+   "y": 430
+  }
+ ],
+ "corr_slit": [
+  {
+   "key": "corr_slit_0",
+   "x": 298,
+   "y": 280
+  }
+ ],
+ "corr_door": [
+  {
+   "key": "corr_door_0",
+   "x": 414,
+   "y": 262
+  }
+ ],
+ "corr_walllamp": [
+  {
+   "key": "corr_walllamp_0",
+   "x": 250,
+   "y": 180
+  },
+  {
+   "key": "corr_walllamp_1",
+   "x": 560,
+   "y": 180
+  }
+ ],
+ "hall_sky": [
+  {
+   "key": "hall_sky_0",
+   "x": 390,
+   "y": 20
+  }
+ ],
+ "hall_backdoor": [
+  {
+   "key": "hall_backdoor_0",
+   "x": 480,
+   "y": 330
+  }
+ ],
+ "hall_sign": [
+  {
+   "key": "hall_sign_0",
+   "x": 220,
+   "y": 288
+  }
+ ],
+ "hall_bottles": [
+  {
+   "key": "hall_bottles_0",
+   "x": 356,
+   "y": 428
+  }
+ ],
+ "hall_lamp2": [
+  {
+   "key": "hall_lamp2_0",
+   "x": 458,
+   "y": 228
+  }
+ ],
+ "wash_lamp": [
+  {
+   "key": "wash_lamp_0",
+   "x": 190,
+   "y": 18
+  },
+  {
+   "key": "wash_lamp_1",
+   "x": 60,
+   "y": 60
+  }
+ ],
+ "wash_stall": [
+  {
+   "key": "wash_stall_0",
+   "x": 630,
+   "y": 140
+  }
+ ],
+ "ward_stain": [
+  {
+   "key": "ward_stain_0",
+   "x": 250,
+   "y": 400
+  }
+ ],
+ "hall_stain": [
+  {
+   "key": "hall_stain_0",
+   "x": 640,
+   "y": 180
+  }
+ ],
+ "wash_seep": [
+  {
+   "key": "wash_seep_0",
+   "x": 150,
+   "y": 120
+  }
+ ],
+ "wash_radiator": [
+  {
+   "key": "wash_radiator_0",
+   "x": 150,
+   "y": 226
+  }
+ ]
+}

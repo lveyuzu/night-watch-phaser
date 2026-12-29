@@ -1,467 +1,571 @@
-
 import Phaser from 'phaser';
+import { W, H, C, NIGHTS, LAMP, REPORT, DOOR, PATIENT_MOVES } from '../config/game.js';
+import { NIGHT_INTRO, NIGHT_RULES, BRIEFING, HOUR_LINES, DEATH } from '../config/story.js';
+import { eventsFor } from '../config/events.js';
+import { ANOMALIES } from '../config/anomalies.js';
 import GameClock from '../systems/GameClock.js';
 import PowerManager from '../systems/PowerManager.js';
 import AnomalyManager from '../systems/AnomalyManager.js';
 import EntityAI from '../systems/EntityAI.js';
+import EventDirector from '../systems/EventDirector.js';
 import audio from '../systems/AudioManager.js';
+import progress from '../systems/Progress.js';
+import CameraFeed from '../office/CameraFeed.js';
+import Hud from '../office/Hud.js';
+import ReportPanel from '../office/ReportPanel.js';
+import Recharge from '../office/Recharge.js';
+import Fx from '../ui/Fx.js';
+import SettingsPanel from '../ui/SettingsPanel.js';
+import { text, menuList, shake } from '../ui/theme.js';
 
-
-const W = 960, H = 540;               
-const K = W / 620;                     
-                                       
-const FONT = '"Lucida Console","Courier New",monospace';  
-const NAMES = ['WARD 09', 'EAST CORRIDOR', 'NURSES HALL', 'WASHROOM'];  
-
-const HINTS = [
-  '12 AM  Keep the light moving. A camera is useless in the dark.',
-  '01 AM  The corridor has started answering the intercom.',
-  '02 AM  Report changes. Do not report ordinary objects.',
-  '03 AM  The lights are not failing on their own.',
-  '04 AM  Listen carefully. Some things move before they appear.',
-  '05 AM  One more hour. Do not leave the monitors unattended.'
-];
-
-
-const BRIEF = [
-  ['F', 'Flashlight. Aim it with the mouse. The feeds are black without it.'],
-  ['REPORT', 'Something dangerous changed in this room.'],
-  ['NORMAL', 'Nothing is wrong. A wrong call brings the Patient closer.'],
-  ['SPACE', 'Recharge timing test. Three hits refill the battery.'],
-  ['ESC', 'Pause.']
-];
-
-const OBJECTS = {
-  bed:     { key: 'creature', x: 0.47, y: 0.72, scale: 0.105, angle: -12, tint: 0x777f7d },
-  wheel:   { key: 'asset-lab-bench', x: 0.25, y: 0.73, scale: 0.42, angle: 0 },
-  flicker: { key: 'asset-emergency-on', x: 0.79, y: 0.18, scale: 0.62, angle: 0 },  
-  box:     { key: 'asset-electrical-box', x: 0.70, y: 0.77, scale: 0.29, angle: -4 },
-  biohazard: { key: 'asset-biohazard', x: 0.37, y: 0.67, scale: 0.34, angle: -3 },
-  figure:  { key: 'dark', x: 0.51, y: 0.60, scale: 0.145, angle: 0, tint: 0x626b69 },
-  door:    { key: 'asset-door-open', x: 0.80, y: 0.61, scale: 0.50, angle: 0 },
-  brokenDoor: { key: 'asset-door-broken', x: 0.79, y: 0.62, scale: 0.43, angle: 0 },
-  pipe:    { key: 'asset-pipe', x: 0.22, y: 0.69, scale: 0.82, angle: 4 },
-  doll:    { key: 'creature', x: 0.54, y: 0.79, scale: 0.07, angle: 78, tint: 0x8b8b84 },  
-  leak:    { key: 'asset-leak', x: 0.51, y: 0.72, scale: 0.54, angle: 0 },
-  slime:   { key: 'asset-slime', x: 0.58, y: 0.83, scale: 0.54, angle: -5 },
-  radiation: { key: 'asset-radiation', x: 0.68, y: 0.70, scale: 0.30, angle: 5 },
-  quarantine: { key: 'asset-quarantine', x: 0.52, y: 0.89, scale: 0.82, angle: 0 },
-  chair:   { key: 'asset-metal-shelf', x: 0.58, y: 0.74, scale: 0.39, angle: -2 },
-  sky:     { key: 'asset-emergency-on', x: 0.48, y: 0.14, scale: 0.58, angle: 0 },
-  paper:   { key: 'asset-sign', x: 0.42, y: 0.81, scale: 0.27, angle: 18 },
-  refl:    { key: 'creature', x: 0.57, y: 0.54, scale: 0.20, angle: 6, tint: 0x7b8581 },
-  crier:   { key: 'creature', x: 0.75, y: 0.77, scale: 0.19, angle: 12, tint: 0x939995 },
-  twin:    { key: 'knockingcamera', x: 0.34, y: 0.66, scale: 0.17, angle: -4, flipX: true, tint: 0x717a77 },
-  moth:    { key: 'asset-debris', x: 0.65, y: 0.23, scale: 0.25, angle: -8 }
-};
-
-const ENTITY_STAGES = [
-  { cam: 0, x: 0.57, y: 0.46, scale: 0.20, alpha: 0.48, tint: 0x59615f, angle: 0 },
-  { cam: 1, x: 0.45, y: 0.66, scale: 0.28, alpha: 0.72, tint: 0x78817d, angle: 0 },
-  { cam: 2, x: 0.50, y: 0.75, scale: 0.28, alpha: 0.88, tint: 0xb0aaa0, angle: 0 },
-  { cam: 3, x: 0.53, y: 0.78, scale: 0.42, alpha: 1, tint: 0xffffff, angle: 0 }
-];
-
-const BAR = 320, ZONE = 56;   
-
-const spawnGap = (hour) => Math.max(8, 11 - hour * 0.6) + Math.random() * 2;
-
-const KIND = { plain: [0x6b8079, 0x23302d], accent: [0x7fc4a8, 0x2c5a4a], danger: [0xd45a50, 0x6a2724] };
+const DEBUG = new URLSearchParams(window.location.search).has('debug');
+const HUM_BY_CAM = [0.14, 0.1, 0.12, 0.3];   // the washroom has the loud fluorescent tube
 
 export default class Office extends Phaser.Scene {
   constructor() { super('Office'); }
 
-
-  // UI HELPERS 
-
-
-  txt(x, y, s, size = 12, color = '#cfdcd6', bold = false) {
-    return this.add.text(x, y, s, { fontFamily: FONT, fontSize: size + 'px', color, fontStyle: bold ? 'bold' : 'normal' })
-      .setShadow(1, 1, '#000000', 3, false, true).setDepth(12);
-  }
-
-  chip(x, y, w, h, label, fn, kind = 'plain') {
-    const [edge, fill] = KIND[kind];
-    const g = this.add.graphics().setDepth(10);                    
-    const t = this.add.text(x + w / 2, y + h / 2, label,         
-      { fontFamily: FONT, fontSize: '12px', color: '#e6f0eb', fontStyle: 'bold' }).setOrigin(0.5).setDepth(11);
-    const z = this.add.zone(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(10);   
-    const o = { vis: true, hover: false, dimmed: false, t, r: z };
-
-    o.draw = () => {
-      g.clear(); if (!o.vis) return;
-      g.fillStyle(0x040808, 0.78).fillRoundedRect(x, y, w, h, 4);                              
-      g.fillStyle(fill, o.hover ? 0.9 : 0.55).fillRoundedRect(x, y, w, h, 4);                  
-      g.fillStyle(edge, o.dimmed ? 0.25 : 0.9).fillRect(x, y + 4, 2, h - 8);                  
-      g.lineStyle(1, o.hover ? 0xe6f0eb : edge, o.dimmed ? 0.25 : 0.55).strokeRoundedRect(x, y, w, h, 4);   
-    };
-    z.on('pointerover', () => { o.hover = true; o.draw(); });
-    z.on('pointerout', () => { o.hover = false; o.draw(); });
-    z.on('pointerdown', () => { if (o.vis) fn(); });
-    // These only redraw when the value really changes, so calling them every frame is cheap.
-    o.show = (v) => { if (o.vis === v) return; o.vis = v; t.setVisible(v); z.input.enabled = v; o.draw(); };
-    o.dim = (v) => { if (o.dimmed === v) return; o.dimmed = v; t.setAlpha(v ? 0.4 : 1); o.draw(); };
-    o.label = (s) => { if (t.text !== s) t.setText(s); };
-    o.depth = (d) => { g.setDepth(d); t.setDepth(d + 1); z.setDepth(d); };
-    o.draw(); return o;
-  }
-
-  makeTextures() {
-    if (this.textures.exists('hud-vig')) return;                   // already built on a previous run
-    const mk = (key, w, h, fn) => { const c = this.textures.createCanvas(key, w, h); fn(c.getContext()); c.refresh(); };
-    // Vignette: transparent in the middle, dark at the corners.
-    mk('hud-vig', W, H, (x) => { const g = x.createRadialGradient(480, 270, 200, 480, 270, 640); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.88)'); x.fillStyle = g; x.fillRect(0, 0, W, H); });
-    // Scanlines: a thin dark line every 3 pixels (CCTV look).
-    mk('hud-scan', W, H, (x) => { x.fillStyle = 'rgba(0,0,0,0.17)'; for (let i = 0; i < H; i += 3) x.fillRect(0, i, W, 1); });
-    // Soft black fades behind the top HUD and the bottom HUD so text stays readable.
-    mk('hud-top', W, 96, (x) => { const g = x.createLinearGradient(0, 0, 0, 96); g.addColorStop(0, 'rgba(0,0,0,0.82)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 96); });
-    mk('hud-bot', W, 150, (x) => { const g = x.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.88)'); x.fillStyle = g; x.fillRect(0, 0, W, 150); });
+  init(data) {
+    this.nightN = Phaser.Math.Clamp(data?.night || 1, 1, NIGHTS.length);
+    this.cfg = NIGHTS[this.nightN - 1];
   }
 
   create() {
-    audio.init();                                                
-
-
-    this.clock = new GameClock(720);      
-    this.power = new PowerManager();        
-    this.an = new AnomalyManager();      
-    this.ent = new EntityAI();            
+    this._leaving = false;
+    this.cameras.main.fadeIn(800, 0, 0, 0);
+    this.clock = new GameClock(this.cfg.hourLen);
+    this.power = new PowerManager(100);
+    this.an = new AnomalyManager(this.cfg);
+    this.ent = new EntityAI(this.cfg.startStage || 0);
+    this.director = new EventDirector({
+      call: (e) => this.evCall(e),
+      voice: (e) => this.evVoice(e),
+      breaker: (e) => this.evBreaker(e),
+      sting: () => this.evSting(),
+      steps: () => audio.stalk({ vol: 0.12 + this.ent.stage * 0.08, pan: Math.random() * 1.6 - 0.8 }),
+      flicker: () => { this.flickerT = 0.6; audio.play('buzz', { vol: 0.12, rate: 0.6 }); },
+      glimpse: () => this.evGlimpse()
+    });
+    this.director.add(eventsFor(this.nightN));
 
     Object.assign(this, {
-      cam: 0,               
-      log: [],           
-      paused: true,       
-      over: false,         
-      staticT: 0,          
-      lock: 0,          
-      seal: 0,            
-      call: null,      
-      breaker: false,     
-      final: null,       
-      hourSeen: -1,      
-      intro: true,         
-      warnedOut: false,     // so the battery empty message prints only once
-      light: false,       
-      mini: null,       
-      rcd: 0,             
-      cryT: 0,           
-      creakT: 21          
-    });
-    this.an.t = 6;         
-
-
-    this.sched = [
-      { t: 150, f: () => this.ring({ kind: 'phone', text: 'PHONE: Previous guard here. Do not trust the incident log.' }) },
-      { t: 270, f: () => this.ring({ kind: 'phone', text: 'PHONE: It copies what you ignore. Check the camera it is not in.' }) },
-      { t: 365, f: () => { this.breaker = true; this.say('BREAKER TRIPPED. Restore power from the corridor.'); audio.creak(); } },
-      { t: 490, f: () => this.ring({ kind: 'intercom', bad: true, text: 'INTERCOM: your own voice says, "It is me. Pick up. I am cold."' }) },  
-      { t: 610, f: () => this.ring({ kind: 'phone', text: 'PHONE: breathing, then a click.' }) }
-    ];
-    this.makeTextures();
-
-
-    this.view = this.add.image(0, 0, 'cam0').setOrigin(0).setDisplaySize(W, H).setTint(0xc0d0cb).setDepth(1); 
-    this.entityEcho = this.add.image(0, 0, 'creature').setOrigin(0.5, 0.82).setVisible(false).setDepth(2.8);    
-    this.entityVisual = this.add.image(0, 0, 'creature').setOrigin(0.5, 0.82).setVisible(false).setDepth(3);   
-    this.anomalyVisual = this.add.image(0, 0, 'asset-electrical-box').setOrigin(0.5, 0.82).setVisible(false).setDepth(3);  
-    this.flickerGlow = this.add.ellipse(0, 0, 100, 70, 0xc53a2e, 0).setDepth(3).setVisible(false);             
-    this.dark = this.add.renderTexture(0, 0, W, H).setOrigin(0, 0).setDepth(5);   
-    this.flashMask = this.make.graphics({ add: false });                          
-    this.add.image(0, 0, 'hud-scan').setOrigin(0).setDepth(6);                   
-    this.add.image(0, 0, 'hud-vig').setOrigin(0).setDepth(7);                     
-    this.add.image(0, 0, 'hud-top').setOrigin(0).setDepth(8);                      
-    this.add.image(0, H, 'hud-bot').setOrigin(0, 1).setDepth(8);                  
-    this.noise = this.add.graphics().setDepth(7.5);                               
-    this.redFlash = this.add.rectangle(0, 0, W, H, 0x8d1717, 1).setOrigin(0).setDepth(9).setAlpha(0);  
-    this.hudG = this.add.graphics().setDepth(12);                                  
-
-    this.hud = this.txt(26, 14, '12:00 AM', 30, '#e8f0ec', true);                
-    this.txt(28, 50, 'NIGHT SHIFT  /  WARD 09', 10, '#7f968e');
-    this.rec = this.txt(480, 16, '', 13, '#e8f0ec', true).setOrigin(0.5, 0);       
-    this.stamp = this.txt(480, 36, '', 10, '#8aa299').setOrigin(0.5, 0);         
-    this.txt(790, 10, 'FLASHLIGHT', 10, '#7f968e');                                
-    this.pw = this.txt(934, 10, '100%', 11, '#d6e2dc', true).setOrigin(1, 0);      
-    this.txt(738, 10, 'DOOR', 10, '#7f968e');                                     
-    this.toasts = [0, 1, 2, 3].map(() => this.txt(28, 76, '', 12, '#d6e2dc').setWordWrapWidth(380));   
-    this.center = this.txt(480, 300, '', 14, '#9fb6ad', true).setOrigin(0.5);     
-    this.msgT = this.txt(480, 392, '', 16, '#f0c98a', true).setOrigin(0.5);       
-    this.miniText = this.txt(480, 400, '', 11, '#e8d3a0', true).setOrigin(0.5);   
-
-  
-    const A = (fn) => () => { if (!this.paused && !this.over) fn(); };
-
-    this.thumbs = NAMES.map((name, i) => {
-      const x = 244 + i * 120, y = 461;
-      const im = this.add.image(x, y, 'cam' + i).setOrigin(0).setDisplaySize(112, 63).setTint(0x3c4c47).setDepth(10).setInteractive({ useHandCursor: true });
-      im.on('pointerdown', A(() => this.pick(i)));
-      this.txt(x + 6, y + 4, 'CAM 0' + (i + 1), 9, '#e8f0ec', true); this.txt(x + 6, y + 50, name, 8, '#9fb6ad');
-      return im;
+      cam: 0, lit: false, staticT: 0, lockT: 0, sealT: 0, doorCool: 0, rechargeCool: 0,
+      call: null, sub: null, breakerDown: false, final: null, paused: true, intro: true, over: false,
+      flickerT: 0, hourSeen: 0, warnedOut: false, ringT: 0,
+      stats: { reported: 0, missed: 0, falses: 0, wrong: 0 }
     });
 
-    this.repB = this.chip(784, 392, 152, 36, 'REPORT ANOMALY', A(() => this.report()), 'danger');
-    this.norB = this.chip(784, 434, 152, 36, 'CONFIRM NORMAL', A(() => this.confirm()), 'accent');
-    this.sealB = this.chip(784, 476, 152, 36, 'SEAL DOOR', A(() => this.sealDoor()));
-
-    this.flB = this.chip(784, 58, 152, 28, 'FLASHLIGHT  [F]', A(() => this.toggleLight()), 'accent');
-    this.rchB = this.chip(784, 92, 152, 28, 'RECHARGE', A(() => this.startMini()));
-
-    this.ansB = this.chip(26, 394, 190, 34, 'ANSWER', A(() => this.answer()), 'danger');
-    this.ignB = this.chip(26, 434, 190, 30, 'IGNORE', A(() => { this.call = null; this.say('You let it ring.'); }));
-    this.patB = this.chip(26, 474, 190, 34, 'GO TO BREAKER', A(() => this.patrol()), 'accent');
-
-
-    this.cover = this.add.rectangle(0, 0, W, H, 0x000000, 0.86).setOrigin(0).setDepth(15).setVisible(false).setInteractive();   
-    this.pauseT = this.txt(480, 215, 'PAUSED', 30, '#e6f0eb', true).setOrigin(0.5).setDepth(16).setVisible(false);
-    this.resB = this.chip(370, 268, 220, 38, 'RESUME', () => this.pause(false), 'accent');
-    this.menB = this.chip(370, 316, 220, 38, 'RETURN TO TITLE', () => this.scene.start('Menu'));
-    [this.resB, this.menB].forEach((b) => { b.depth(17); b.show(false); });
-
-
-    const ov = [];                                                 
-    ov.push(this.add.rectangle(0, 0, W, H, 0x020505, 0.95).setOrigin(0).setDepth(20).setInteractive());  
-    const card = this.add.graphics().setDepth(21);
-    card.fillStyle(0x0a1210, 1).fillRect(190, 90, 580, 360).lineStyle(1, 0x3d554d, 1).strokeRect(190, 90, 580, 360).fillStyle(0xd45a50, 1).fillRect(190, 90, 4, 360);
-    ov.push(card);
-    ov.push(this.txt(218, 112, 'NIGHT OPERATIONS', 20, '#e6f0eb', true).setDepth(22));
-    ov.push(this.txt(218, 140, 'You are covering the security desk until 06:00 AM.', 11, '#8aa299').setDepth(22));
-    BRIEF.forEach(([k, v], i) => {                          
-      ov.push(this.txt(218, 184 + i * 44, k, 13, '#f0c98a', true).setDepth(22));
-      ov.push(this.txt(318, 185 + i * 44, v, 11, '#cfdcd6').setWordWrapWidth(430).setDepth(22));
+    this.feed = new CameraFeed(this);
+    this.hud = new Hud(this, {
+      cam: (i) => this.act(() => this.pick(i)),
+      report: () => this.act(() => this.openReport()),
+      lamp: () => this.act(() => this.toggleLamp()),
+      recharge: () => this.act(() => this.startRecharge()),
+      seal: () => this.act(() => this.seal()),
+      answer: () => this.act(() => this.answer()),
+      ignore: () => this.act(() => this.ignore()),
+      breaker: () => this.act(() => this.goPatrol())
+    }, this.nightN);
+    this.report = new ReportPanel(this, { onSubmit: (cam, cat) => this.submit(cam, cat) });
+    this.recharge = new Recharge(this, (gain, hits) => {
+      this.power.gain(gain);
+      this.rechargeCool = LAMP.recharge.cooldown;
+      this.say(gain ? `Cell calibrated: ${hits}/3. +${gain}% charge.` : 'Calibration failed. No charge gained.', gain ? C.green : C.red);
     });
-    const go = this.txt(480, 418, 'CLICK TO BEGIN YOUR SHIFT', 12, '#e6f0eb', true).setOrigin(0.5).setDepth(22); ov.push(go);
-    ov[0].on('pointerdown', () => { ov.forEach((o) => o.destroy()); this.intro = false; this.paused = false; this.say('Shift started. Camera network online.'); });
+    this.fx = new Fx(this);
+    this.buildPause();
+    this.buildBriefing();
+    this.bindKeys();
 
-
-    this.input.keyboard.on('keydown-ESC', () => { if (!this.intro && !this.over) this.pause(!this.paused); });      
-    this.input.keyboard.on('keydown-F', () => { if (!this.paused && !this.over) this.toggleLight(); });           
-    this.debug = this.txt(28, 330, '', 10, '#9fe0c0').setVisible(false).setDepth(14);                             
-    this.input.keyboard.on('keydown-H', () => this.debug.setVisible(!this.debug.visible));                      
-    this.input.keyboard.on('keydown-SPACE', () => { if (!this.paused && !this.over) this.hit(); });              
-
-    this.events.off('wake');                                     
-    this.events.on('wake', () => {
-      const r = this.registry.get('patrol') || { used: 0 };      
-      this.power.spend(r.used); this.power.gain(25); this.breaker = false;  
-      this.say('Breaker restored. Reserve charge added to the flashlight.'); audio.step(2);
+    this.events.on('wake', this.onWake, this);
+    const blur = () => { if (!this.paused && !this.over) this.setPaused(true); };
+    this.game.events.on('blur', blur);
+    this.game.events.on('hidden', blur);
+    this.events.once('shutdown', () => {
+      this.game.events.off('blur', blur);
+      this.game.events.off('hidden', blur);
+      this.events.off('wake', this.onWake, this);
     });
-    this.say(HINTS[0]);
+
+    audio.loop('amb', 'amb_drone', { vol: 0.42, fade: 3 });
+    audio.loop('hum', 'amb_hum', { vol: HUM_BY_CAM[0], fade: 3 });
+    audio.loop('hiss', 'amb_hiss', { vol: 0.1, fade: 3 });
+    if (DEBUG) this.debugText = text(this, W - 24, 150, '', 18, '#9fe0c0', { origin: [1, 0], depth: 80 });
   }
 
-  // GAMEPLAY LOGIC
+  // ---------------- input ----------------
 
+  /** Wrap player actions so they do nothing while paused, in a menu, or dead. */
+  act(fn) { if (!this.paused && !this.over && !this.intro) fn(); }
 
-  pause(v) { this.paused = v; this.pauseT.setVisible(v); this.cover.setVisible(v); this.resB.show(v); this.menB.show(v); if (v) audio.stop('ambience'); else audio.loop('ambience', 0.12); }
-
-
-  say(m) { this.log.push({ m: `${this.clock.label()}  ${m}`, born: this.time.now }); if (this.log.length > 6) this.log.shift(); }
-
-
-  ring(c) { this.call = { ...c, exp: this.clock.t + 14 }; this.say(c.text); audio.ring(); }
-
-
-  toggleLight() { if (this.power.out) return this.say('Flashlight cell is empty. Recharge it.'); this.light = !this.light; }
-
-
-  pick(i) { if (i === this.cam) return; this.cam = i; this.staticT = 0.22; }
-
-
-
-  report() {
-    if (this.lock > 0 || this.mini) return;                       
-    const a = this.an.active[this.cam]; this.lock = 0.45;
-    if (a && a.d) { delete this.an.active[this.cam]; this.say(`Reported: ${a.n}.`); audio.good(); }
-    else { if (a) delete this.an.active[this.cam]; this.mistake(); this.say('FALSE REPORT. Something moved closer.'); audio.bad(); }
-  }
-
-
-
-  confirm() {
-    if (this.lock > 0 || this.mini) return;
-    const a = this.an.active[this.cam]; this.lock = 0.45;
-    if (a && a.d) { this.mistake(); this.say('WRONG. A dangerous change was marked normal.'); audio.bad(); }
-    else { if (a) delete this.an.active[this.cam]; this.say('Feed confirmed normal.'); audio.good(); }
-  }
-
-
-
-  sealDoor() {
-    if (this.final) { if (this.final.knock) return this.survive(); return this.die('You answered the thing using your own voice.'); }
-    this.seal = 7.5; audio.creak(); this.say('Office door sealed for seven seconds.');
-  }
-
-
-  // final intercom test kills you.
-  answer() {
-    if (!this.call) return; const c = this.call; this.call = null;
-    if (this.final) return this.die('You opened the line after it used your voice.');
-    if (c.bad) { this.mistake(); this.say('The voice was not a caller. It knows where you are.'); } else this.say('Nothing useful came through.');
-  }
-
-
-  patrol() {
-    if (!this.breaker) return;
-    if (this.ent.stage >= 3) return this.die('The warning light was red. The corridor was not safe.');
-    this.registry.set('pw', this.power.p);                       
-    this.scene.sleep(); this.scene.launch('Patrol');              
-  }
-
-
-  mistake() { this.ent.mistake(); if (this.ent.stage >= 1) audio.step(this.ent.stage); if (this.ent.stage >= 4) this.startFinal(); }
-
-
-
-//minigame
-  startMini() {
-    if (this.mini || this.rcd > 0 || this.power.p >= 99) return;   
-    this.light = false;                                          
-    this.mini = { x: 0, dir: 1, zone: 40 + Math.random() * (BAR - ZONE - 80), attempt: 0, hits: 0 };
-  }
-  miniUpdate(dt) {                                                 
-    const m = this.mini; m.x += m.dir * 380 * dt;
-    if (m.x >= BAR - 6) { m.x = BAR - 6; m.dir = -1; } if (m.x <= 0) { m.x = 0; m.dir = 1; }
-  }
-  hit() {                                                         
-    const m = this.mini; if (!m) return;
-    m.attempt += 1;
-    if (m.x + 3 >= m.zone && m.x + 3 <= m.zone + ZONE) { m.hits += 1; audio.good(); } else audio.bad();   
-    m.zone = 20 + Math.random() * (BAR - ZONE - 40);               
-    if (m.attempt >= 3) {                                           // 3 hits +28%, 2 hits +17%, 1 hit +7
-      const gain = m.hits === 3 ? 28 : m.hits === 2 ? 17 : m.hits === 1 ? 7 : 0;
-      this.power.gain(gain); this.say(gain ? `Cell calibrated. +${gain}% flashlight charge.` : 'Calibration failed. No charge gained.');
-      this.mini = null; this.rcd = 18;                            
+  bindKeys() {
+    const kb = this.input.keyboard;
+    const on = (k, fn) => kb.on(`keydown-${k}`, fn);
+    ['ONE', 'TWO', 'THREE', 'FOUR'].forEach((k, i) => on(k, () => { if (!this.report.busy) this.act(() => this.pick(i)); }));
+    on('R', () => this.act(() => this.openReport()));
+    on('F', () => this.act(() => this.toggleLamp()));
+    on('C', () => this.act(() => this.startRecharge()));
+    on('SPACE', () => this.act(() => this.recharge.hit()));
+    on('D', () => this.act(() => this.seal()));
+    on('T', () => this.act(() => this.answer()));
+    on('X', () => this.act(() => this.ignore()));
+    on('B', () => this.act(() => this.goPatrol()));
+    on('ESC', () => {
+      if (this.over || this.intro || this.settings.isOpen) return;
+      if (this.report.state === 'pick') return;          // the panel handles its own ESC
+      this.setPaused(!this.paused);
+    });
+    // Clicking the feed also counts as a calibration hit (not clicks on the console strip).
+    this.input.on('pointerdown', (p) => this.act(() => { if (this.recharge.active && p.y < 450) this.recharge.hit(); }));
+    if (DEBUG) {
+      on('K', () => { this.clock.t += 60; });
+      on('J', () => {
+        // Cycle through every anomaly on the current camera.
+        const list = ANOMALIES.filter((x) => x.cam === this.cam && this.cfg.cats.includes(x.cat));
+        this.dbgI = ((this.dbgI ?? -1) + 1) % list.length;
+        this.an.spawn(3, -1, { id: list[this.dbgI].id });
+      });
+      on('M', () => this.mistake('debug'));
+      on('H', () => this.debugText.setVisible(!this.debugText.visible));
     }
   }
 
-  survive() { this.final = null; this.call = null; this.ent.stage = 2; this.say('The lock holds. The footsteps move away.'); }
+  // ---------------- actions ----------------
 
-  die(reason) { if (this.over) return; this.over = true; this.scene.start('Over', { win: false, reason, time: this.clock.label() }); }
+  pick(i) {
+    if (i === this.cam) return;
+    this.cam = i;
+    this.staticT = 0.12;
+    audio.play('switch', { vol: 0.5, rate: 0.95 + Math.random() * 0.1 });
+    audio.fadeLoop('hum', this.breakerDown ? 0 : HUM_BY_CAM[i], 0.3);
+  }
 
-  startFinal() {
-    if (this.final || this.over) return;                            // already running
-    const knock = Math.random() < 0.52; this.final = { knock, t: 5.5 };
-    if (knock) { this.say('THREE KNOCKS. SEAL THE DOOR NOW.'); audio.knock(); }
-    else { this.call = { kind: 'intercom', bad: true, text: '', exp: 99 }; this.say('THE INTERCOM IS OPEN. IT IS USING YOUR VOICE. DO NOT ANSWER.'); audio.ring(); }
+  toggleLamp() {
+    if (this.power.out) { this.say('IR cell is empty. Recharge it [C].', C.red); audio.play('buzz', { vol: 0.3 }); return; }
+    if (this.recharge.active) return;
+    this.lit = !this.lit;
+    audio.play('click', { vol: 0.5, rate: this.lit ? 1 : 0.8 });
+  }
+
+  startRecharge() {
+    if (this.recharge.active || this.rechargeCool > 0 || this.power.p >= 99) return;
+    this.lit = false;
+    this.recharge.start();
+  }
+
+  openReport() {
+    if (this.report.busy || this.lockT > 0 || this.breakerDown) return;
+    this.report.open(this.cam);
+  }
+
+  submit(cam, cat) {
+    const { result, a } = this.an.judge(cam, cat);
+    const patientHere = this.patientOn(cam);
+    if (result === 'correct') {
+      this.stats.reported += 1;
+      this.report.showResult('correct');
+      audio.play('stamp', { vol: 0.7 });
+      if (cam === this.cam) { this.staticT = 0.35; audio.play('static', { vol: 0.4 }); }
+      this.say(`Reported: ${a.text}.`, C.green);
+    } else if (result === 'wrong') {
+      this.stats.wrong += 1;
+      this.report.showResult('wrong');
+      this.lockT = REPORT.wrongLock;
+      audio.play('buzz', { vol: 0.5 });
+    } else {
+      this.stats.falses += 1;
+      this.report.showResult(patientHere && cat === 'figure' ? 'patient' : 'false');
+      this.lockT = REPORT.falseLock;
+      audio.play('buzz', { vol: 0.6, rate: 0.8 });
+      this.mistake('false');
+    }
+  }
+
+  seal() {
+    if (this.sealT > 0 || this.doorCool > 0) return;
+    this.sealT = DOOR.sealTime;
+    audio.play('door', { vol: 0.55, rate: 1.2 });
+    audio.play('stamp', { vol: 0.5, rate: 0.6, delay: 0.5 });
+    if (this.final?.phase === 'knock') this.survive('knock');
+  }
+
+  answer() {
+    const c = this.call;
+    if (!c) return;
+    this.call = null;
+    if (c.final) return this.die('voice');
+    if (c.voice) {
+      audio.play('intercom', { vol: 0.5 });
+      this.showSub('INTERCOM', [`(your voice) "${c.line}"`, '(your voice) "Thank you. Now I know where you are."']);
+      this.mistake('voice');
+      return;
+    }
+    audio.play('click', { vol: 0.6, rate: 0.6 });
+    this.showSub(c.who, c.lines);
+  }
+
+  ignore() {
+    const c = this.call;
+    if (!c) return;
+    this.call = null;
+    if (c.final) return this.survive('voice');
+    this.say(c.voice ? 'The intercom clicks off. Something on the other end sighs.' : 'You let it ring out.', C.dim);
+  }
+
+  goPatrol() {
+    if (!this.breakerDown || this.call || this.final) return;
+    this.lit = false;
+    this.recharge.cancel();
+    this.report.close();
+    this.registry.set('patrol', { power: this.power.p, stage: this.ent.stage, night: this.nightN });
+    audio.stopLoop('anom', 0.2);
+    audio.fadeLoop('hiss', 0, 0.5);
+    this.scene.sleep();
+    this.scene.launch('Patrol');
+  }
+
+  onWake() {
+    const r = this.registry.get('patrolResult') || {};
+    if (r.power !== undefined) this.power.p = r.power;
+    this.breakerDown = false;
+    this.an.suspended = false;
+    this.staticT = 0.5;
+    audio.loop('amb', 'amb_drone', { vol: 0.42, fade: 2 });
+    audio.loop('hum', 'amb_hum', { vol: HUM_BY_CAM[this.cam], fade: 1.5 });
+    audio.loop('hiss', 'amb_hiss', { vol: 0.1, fade: 1 });
+    this.say('Power restored. Camera network back online.', C.green);
+  }
+
+  // ---------------- events ----------------
+
+  busy() { return Boolean(this.call || this.final || this.breakerDown || this.sub); }
+
+  evCall(e) {
+    if (this.busy()) return 'retry';
+    this.call = { who: e.who, lines: e.lines, exp: this.clock.t + 14 };
+    this.ringT = 0;
+  }
+
+  evVoice(e) {
+    if (this.busy()) return 'retry';
+    this.call = { who: 'INTERCOM', voice: true, line: e.line, exp: this.clock.t + 11 };
+    this.ringT = 0;
+    this.say('The intercom is open. Nobody pressed it.', C.amber);
+  }
+
+  evBreaker() {
+    if (this.call || this.final || this.sub) return 'retry';
+    this.breakerDown = true;
+    this.an.suspended = true;
+    this.lit = false;
+    this.report.close();
+    audio.play('breaker', { vol: 0.7, rate: 0.55 });
+    audio.play('static_long', { vol: 0.5 });
+    audio.fadeLoop('hum', 0, 0.2);
+    shake(this, 300, 0.004);
+    this.say('BREAKER TRIPPED. All cameras offline. Reset it at the end of the east corridor [B].', C.amber);
+    return undefined;
+  }
+
+  evSting() {
+    const pick = Phaser.Utils.Array.GetRandom([['groan', 0.2], ['door', 0.22], ['wail', 0.12], ['knock', 0.08]]);
+    audio.play(pick[0], { vol: pick[1], rate: 0.75 + Math.random() * 0.2, pan: Math.random() * 1.8 - 0.9 });
+  }
+
+  evGlimpse() {
+    this.feed.showGlimpse();
+    this.staticT = 0.32;
+    audio.play('static', { vol: 0.5, rate: 0.8 });
+  }
+
+  // ---------------- the Patient ----------------
+
+  patientOn(cam) {
+    const st = this.ent.stage;
+    return st >= 1 && st <= 3 && [null, 2, 1, 0][st] === cam;
+  }
+
+  mistake(why) {
+    if (this.final) return;
+    this.ent.mistake();
+    for (const ev of this.ent.drain()) {
+      if (ev === 'moved') {
+        audio.play('swell', { vol: 0.45 });
+        audio.stalk({ vol: 0.35, delay: 1.6 });
+        this.say(PATIENT_MOVES[this.ent.stage], C.red);
+      } else if (ev === 'arrived') this.beginFinal();
+    }
+    if (why === 'missed' && this.ent.stage < 4) shake(this, 160, 0.003);
+  }
+
+  beginFinal() {
+    // Intentional silence first: the building stops making noise.
+    this.final = { phase: 'silence', t: 3.2 };
+    this.call = null;
+    this.sub = null;
+    this.report.close();
+    audio.fadeLoop('amb', 0, 2.5);
+    audio.fadeLoop('hum', 0, 1.5);
+    audio.fadeLoop('hiss', 0.04, 1);
+    audio.stopLoop('anom', 0.5);
+    this.say('The door sensor is red.', C.red);
+  }
+
+  updateFinal(dt) {
+    const f = this.final;
+    f.t -= dt;
+    if (f.phase === 'silence' && f.t <= 0) {
+      const kind = Phaser.Utils.Array.GetRandom(this.cfg.final);
+      if (kind === 'knock') {
+        Object.assign(f, { phase: 'knock', t: DOOR.sealTime });
+        this.doorCool = 0;
+        audio.play('knock', { vol: 1 });
+        shake(this, 200, 0.004);
+        this.say('THREE KNOCKS.', C.red);
+      } else {
+        Object.assign(f, { phase: 'voice', t: 7 });
+        this.call = { who: 'INTERCOM', voice: true, final: true, exp: Infinity };
+        this.ringT = 0;
+        this.showSub('INTERCOM', ['(your voice) "It is me. Open up. I am cold."'], true);
+      }
+    } else if (f.phase === 'knock' && f.t <= 0) this.die('knock');
+    else if (f.phase === 'voice' && f.t <= 0) { this.call = null; this.survive('voice'); }
+    else if (f.phase === 'after' && f.t <= 0) {
+      this.final = null;
+      audio.fadeLoop('amb', 0.42, 3);
+      audio.loop('hum', 'amb_hum', { vol: this.breakerDown ? 0 : HUM_BY_CAM[this.cam], fade: 3 });
+      audio.fadeLoop('hiss', 0.1, 2);
+    }
+  }
+
+  survive(kind) {
+    this.ent.repel();
+    this.sub = null;
+    this.final = { phase: 'after', t: 4 };
+    audio.stalk({ vol: 0.5, delay: 1.2 });
+    audio.stalk({ vol: 0.3, delay: 2.4 });
+    audio.stalk({ vol: 0.15, delay: 3.6 });
+    this.say(kind === 'knock' ? 'The door holds. Something leans on it, then walks away.' : 'The voice stops mid-word. Footsteps, going away.', C.green);
+  }
+
+  die(cause) {
+    if (this.over) return;
+    this.over = true;
+    this.lit = false;
+    audio.stopAll(0.05);
+    this.scene.stop('Patrol');
+    this.scene.start('Over', { win: false, cause, reason: DEATH[cause], night: this.nightN, time: this.clock.label(), stats: this.stats });
+  }
+
+  win() {
+    if (this.over) return;
+    this.over = true;
+    progress.complete(this.nightN, this.stats, NIGHTS.length);
+    audio.stopAll(0.2);
+    this.scene.start('Over', { win: true, night: this.nightN, stats: this.stats, last: this.nightN === NIGHTS.length });
+  }
+
+  // ---------------- subtitles ----------------
+
+  showSub(who, lines, hold = false) {
+    this.sub = { who, lines: lines.slice(), i: 0, t: 0, hold };
+  }
+
+  updateSub(dt) {
+    const s = this.sub;
+    s.t += dt;
+    const line = s.lines[s.i];
+    const dur = 1.6 + line.length * 0.045;
+    if (s.t > dur) {
+      s.i += 1; s.t = 0;
+      if (s.i >= s.lines.length) { if (!s.hold) this.sub = null; else s.i = s.lines.length - 1; }
+    }
+  }
+
+  subtitle() {
+    const s = this.sub;
+    if (!s) return '';
+    const line = s.lines[Math.min(s.i, s.lines.length - 1)];
+    const shown = line.slice(0, Math.floor(s.t * 45));
+    return `${s.who}: ${shown}`;
+  }
+
+  say(msg, color) { this.hud.say(this.clock.label(), msg, color); }
+
+  // ---------------- pause + briefing ----------------
+
+  buildPause() {
+    const parts = [];
+    parts.push(this.add.rectangle(0, 0, W, H, 0x000000, 0.78).setOrigin(0).setInteractive());
+    parts.push(text(this, 90, 120, 'PAUSED', 64, C.ink));
+    parts.push(text(this, 92, 186, `NIGHT ${this.nightN}`, 24, C.faint));
+    this.pauseParts = parts.map((p) => p.setDepth(50).setVisible(false));
+    this.pauseMenu = menuList(this, 96, 270, [
+      { label: 'RESUME', fn: () => this.setPaused(false) },
+      { label: 'SETTINGS', fn: () => { this.pauseMenu.setEnabled(false); this.settings.open(); } },
+      { label: 'QUIT TO TITLE', fn: () => { audio.stopAll(0.3); this.scene.stop('Patrol'); this.scene.start('Menu'); } }
+    ], { depth: 51 });
+    this.pauseMenu.items.forEach((it) => { it.t.setVisible(false); it.mark.setVisible(false); });
+    this.pauseMenu.setEnabled(false);
+    this.offPauseKeys = this.pauseMenu.keys(this.input.keyboard);
+    this.settings = new SettingsPanel(this, { x: 470, y: 100, depth: 60, onClose: () => this.pauseMenu.setEnabled(true) });
+  }
+
+  setPaused(v) {
+    if (this.intro || this.over) return;
+    this.paused = v;
+    this.pauseParts.forEach((p) => p.setVisible(v));
+    this.pauseMenu.items.forEach((it) => { it.t.setVisible(v); it.mark.setVisible(v); });
+    this.pauseMenu.setEnabled(v);
+    if (v) this.pauseMenu.select(0);
+    if (!v && this.settings.isOpen) this.settings.close();
+    audio.pauseAll(v);
+  }
+
+  buildBriefing() {
+    const intro = NIGHT_INTRO[this.nightN - 1];
+    const rules = this.nightN === 1 ? BRIEFING : NIGHT_RULES[this.nightN - 1];
+    const parts = [];
+    const x = 170, w = 620;
+    parts.push(this.add.rectangle(0, 0, W, H, 0x020505, 0.94).setOrigin(0).setInteractive());
+    const g = this.add.graphics();
+    parts.push(g);
+    parts.push(text(this, x + 28, 62, intro.title, 54, C.ink));
+    parts.push(text(this, x + 30, 116, intro.sub.toUpperCase(), 22, C.red));
+    const lead = text(this, x + 30, 148, intro.line, 21, C.dim, { wrap: w - 60 });
+    parts.push(lead);
+    let y = 160 + lead.height + 10;
+    for (const [k, v] of rules) {
+      parts.push(text(this, x + 30, y, k, 20, C.amber));
+      const t = text(this, x + 190, y, v, 19, C.ink, { wrap: w - 220 });
+      parts.push(t);
+      y += Math.max(24, t.height) + 10;
+    }
+    const h = y + 50 - 46;
+    g.fillStyle(C.panel, 1).fillRect(x, 46, w, h).lineStyle(1, C.line, 1).strokeRect(x + 0.5, 46.5, w - 1, h - 1);
+    g.fillStyle(C.redN, 1).fillRect(x, 46, 4, h);
+    const go = text(this, W / 2, 46 + h - 28, 'CLICK OR PRESS ENTER TO BEGIN THE SHIFT', 22, C.ink, { origin: 0.5 });
+    parts.push(go);
+    this.tweens.add({ targets: go, alpha: 0.35, duration: 900, yoyo: true, repeat: -1 });
+    parts.forEach((p) => p.setDepth(55));
+    const begin = () => {
+      if (!this.intro) return;
+      this.intro = false;
+      this.paused = false;
+      parts.forEach((p) => p.destroy());
+      this.input.keyboard.off('keydown-ENTER', begin);
+      audio.click(0.6);
+      this.say(this.nightN === 1 ? 'Shift started. Learn the rooms. Press [F] to use the IR lamp.' : 'Shift started. Camera network online.');
+    };
+    parts[0].on('pointerdown', begin);
+    this.input.keyboard.on('keydown-ENTER', begin);
+  }
+
+  // ---------------- loop ----------------
+
+  snapshot(time) {
+    const ringing = this.call ? (this.call.voice ? 'INTERCOM' : this.call.who) : null;
+    const a = this.an.active[this.cam];
+    return {
+      time, night: this.nightN, cam: this.cam, clock: this.clock.label(), stamp: this.clock.stamp(),
+      power: this.power.p, lit: this.lit, stage: this.ent.stage, lost: this.breakerDown,
+      sealed: this.sealT, doorCool: this.sealT > 0 ? 0 : this.doorCool,
+      canReport: !this.report.busy && this.lockT <= 0 && !this.breakerDown,
+      canRecharge: !this.recharge.active && this.rechargeCool <= 0 && this.power.p < 99,
+      rechargeCool: this.rechargeCool,
+      canSeal: this.sealT <= 0 && this.doorCool <= 0,
+      knocking: this.final?.phase === 'knock',
+      ringing, breakerDown: this.breakerDown,
+      micPeak: Boolean(a?.sound),
+      subtitle: this.subtitle(),
+      countdown: this.final && (this.final.phase === 'knock' || this.final.phase === 'voice') ? this.final.t : 0,
+      prompt: this.recharge.active ? '' : this.power.out ? 'IR CELL EMPTY  ·  RECHARGE [C]'
+        : !this.lit && this.clock.t < 25 && !this.breakerDown ? 'PRESS [F] FOR THE IR LAMP' : ''
+    };
   }
 
   update(_, ms) {
-    const dt = Math.min(ms, 100) / 1000;                          
-    this.render();                                                  
-    if (this.paused || this.over) return;                           
-
-    this.clock.update(dt); const hour = this.clock.hour;
-    if (this.clock.done) { this.over = true; return this.scene.start('Over', { win: true, time: '06:00 AM' }); }
-
-    if (this.power.out) this.light = false;
-    this.power.update(dt, this.light ? 2.35 : 0);
-    this.rcd = Math.max(0, this.rcd - dt); if (this.mini) this.miniUpdate(dt);
-
-    if (this.an.active[3]?.id === 'crier') { this.cryT -= dt; if (this.cryT <= 0) { audio.cry(); this.cryT = 5.4; } }
-    if (this.an.fresh) { audio.cue(this.an.fresh.id); this.an.fresh = null; this.an.t = spawnGap(hour); }
-
-    if (hour !== this.hourSeen) { this.hourSeen = hour; if (HINTS[hour] && hour > 0) this.say(HINTS[hour]); }
-
-    this.staticT = Math.max(0, this.staticT - dt); this.lock = Math.max(0, this.lock - dt); this.seal = Math.max(0, this.seal - dt);
-
-    while (this.sched.length && this.clock.t >= this.sched[0].t) this.sched.shift().f();
-    if (this.call && !this.final && this.clock.t > this.call.exp) this.call = null;   // unanswered calls expire
-
-    this.creakT -= dt; if (this.creakT <= 0) { audio.creak(); this.creakT = 22 + Math.random() * 18; }
-
-    for (const a of this.an.update(dt, hour, this.ent.stage)) { this.say(`MISSED: ${a.n}. It moved closer.`); this.mistake(); }
-
-    this.ent.update(dt);
-    for (const e of this.ent.ev.splice(0)) {
-      if (e === 'moved') this.say(['', 'Footsteps in the east corridor.', 'A second set of steps. Much closer.', 'Something is standing outside the washroom.'][this.ent.stage] || 'The office door handle turns.');
-      else if (e === 'arrived') this.startFinal();
-    }
-
-    if (this.final) { this.final.t -= dt; if (this.final.t <= 0) { if (this.final.knock) this.die('You did not seal the door after the knocks.'); else this.survive(); } }
-
-    if (this.breaker && Math.random() < 0.025) this.staticT = 0.25;
-    if (this.power.out && !this.warnedOut) { this.warnedOut = true; this.say('FLASHLIGHT CELL EMPTY. Recharge it to inspect the feeds.'); }
-  }
-
-  render() {
-    const an = this.an.active[this.cam];                           
-    const time = this.time.now / 1000, lit = this.light && !this.power.out, g = this.hudG;
-
-    this.view.setTexture(`cam${this.cam}`); this.view.x = this.staticT > 0 ? Math.round((Math.random() - 0.5) * 6) : 0;
-
-    const o = an ? OBJECTS[an.id] : null;
-    this.anomalyVisual.setVisible(Boolean(o)); this.flickerGlow.setVisible(Boolean(o && an.id === 'flicker'));
-    if (o) {
-      this.anomalyVisual.setTexture(o.key).setPosition(W * o.x, H * o.y).setScale(o.scale * K).setAngle(o.angle || 0).setAlpha(0.95).setTint(o.tint || 0xffffff).setFlipX(Boolean(o.flipX));
-      if (an.id === 'flicker') {                                    
-        const on = Math.sin(time * 26) > 0.15;
-        this.anomalyVisual.setTexture(on ? 'asset-emergency-on' : 'asset-emergency-off').setAlpha(on ? 1 : 0.22);
-        this.flickerGlow.setPosition(W * o.x, H * o.y).setFillStyle(0xb63b31, on ? 0.18 : 0.015).setSize(200, 110);
-      }
-    }
-
-    const en = ENTITY_STAGES[this.ent.stage], showEn = Boolean(en && en.cam === this.cam);
-    this.entityVisual.setVisible(showEn); this.entityEcho.setVisible(showEn && this.ent.stage >= 2);
-    if (showEn) {
-      const ex = W * en.x, ey = H * en.y, sh = 1 + Math.sin(time * 8) * (this.ent.stage >= 2 ? 0.025 : 0.008);   
-      this.entityVisual.setPosition(ex, ey).setScale(en.scale * K * sh).setAlpha(en.alpha).setTint(en.tint).setAngle(en.angle).setFlipX(this.ent.stage === 2);
-      if (this.ent.stage >= 2) this.entityEcho.setPosition(ex + 24, ey - 4).setScale(en.scale * K * 1.08).setAlpha(0.22 + Math.sin(time * 9) * 0.06).setTint(0x9d3430).setAngle(-en.angle).setFlipX(true);   // red ghost copy
-    }
-
-    this.flashMask.clear();
-    const beam = this.power.p < 18 ? 200 : 270;                   
-    [[1, 0.22], [0.85, 0.3], [0.65, 0.45], [0.45, 0.6], [0.25, 0.8]].forEach(([r, a]) => this.flashMask.fillStyle(0xffffff, a).fillCircle(0, 0, beam * r));
-    this.dark.clear(); this.dark.fill(0x000000, 1);             
-    if (lit) { const p = this.input.activePointer; this.dark.erase(this.flashMask, Phaser.Math.Clamp(p.x, 10, W - 10), Phaser.Math.Clamp(p.y, 10, H - 10)); }
-
-    this.noise.clear();
-    if (this.staticT > 0 || (this.breaker && Math.sin(time * 11) > 0.85))
-      for (let i = 0; i < 40; i++) this.noise.fillStyle(0xcbd7d3, Math.random() * 0.22).fillRect(Math.random() * W, Math.random() * H, 20 + Math.random() * 80, 1);
-
-    const stage = this.ent.stage;
-    this.redFlash.setAlpha(this.final ? 0.1 + Math.sin(time * 9) * 0.05 : stage >= 3 ? 0.04 + Math.sin(time * 5) * 0.02 : 0);
-
-    const p = Math.ceil(this.power.p);
-    this.hud.setText(this.clock.label());
-    this.rec.setText(`${Math.sin(time * 4) > 0 ? '●' : ' '} REC   CAM 0${this.cam + 1}  ${NAMES[this.cam]}`);   
-    this.stamp.setText(`03-14-1998   ${this.staticT > 0 ? 'SIGNAL INTERFERENCE' : this.breaker ? 'SIGNAL UNSTABLE' : 'IR OFF'}`);
-    this.pw.setText(`${p}%`).setColor(p < 22 ? '#e27b72' : '#d6e2dc');   
-    this.msgT.setText(this.final ? `${Math.ceil(this.final.t)}` : '');  
-    this.center.setText(this.mini ? '' : this.power.out ? 'CELL EMPTY  -  RECHARGE' : !lit && this.clock.t < 90 ? 'PRESS [F] TO USE THE FLASHLIGHT' : '').setAlpha(0.6 + Math.sin(time * 3) * 0.3);
-
-    let y = 76; const now = this.time.now;
-    this.toasts.forEach((t, i) => {
-      const e = this.log[this.log.length - 1 - i];
-      if (!e) return t.setText('');
-      const age = (now - e.born) / 1000, a = Phaser.Math.Clamp((1 - i * 0.22) * (1 - (age - 9) / 4), 0, 1);
-      t.setText(e.m).setAlpha(a).setY(y); y += a > 0 ? t.height + 6 : 0;   // stack lines under each other
+    const dt = Math.min(ms, 100) / 1000;
+    const time = this.time.now / 1000;
+    this.fx.update(dt, this.staticT > 0 ? 0.6 : this.ent.stage >= 3 ? 0.25 : 0);
+    const p = this.input.activePointer;
+    const active = this.an.active[this.cam];
+    this.feed.update({
+      dt, time, cam: this.cam, anomaly: this.breakerDown ? null : active, stage: this.breakerDown ? 0 : this.ent.stage,
+      lit: this.lit && !this.breakerDown,
+      px: Phaser.Math.Clamp(p.x, 0, W), py: Phaser.Math.Clamp(p.y, 0, H),
+      beamR: this.power.p < LAMP.lowAt ? LAMP.beam * 0.72 : LAMP.beam,
+      staticT: this.staticT, lost: this.breakerDown, lostText: 'BREAKER TRIPPED  ·  RESET IN EAST CORRIDOR [B]',
+      flicker: this.flickerT > 0 ? Math.random() * 0.35 : 0
     });
+    this.hud.update(this.snapshot(time));
+    if (this.paused || this.over || this.intro) return;
 
-    this.flB.label(lit ? 'LIGHT ON  [F]' : 'FLASHLIGHT  [F]'); this.flB.dim(false);
-    this.rchB.label(this.rcd > 0 ? `COOLING  ${Math.ceil(this.rcd)}s` : 'RECHARGE'); this.rchB.dim(this.rcd > 0 || Boolean(this.mini) || p >= 99);
-    this.repB.dim(this.lock > 0 || Boolean(this.mini)); this.norB.dim(this.lock > 0 || Boolean(this.mini));
-    this.ansB.show(Boolean(this.call) && !this.paused);           
-    this.ignB.show(Boolean(this.call) && !this.final && !this.paused);
-    this.patB.show(this.breaker && !this.paused);                  
+    // ---- simulation ----
+    this.clock.update(dt);
+    if (this.clock.done) return this.win();
+    const hour = this.clock.hour;
+    if (hour !== this.hourSeen) {
+      this.hourSeen = hour;
+      const line = HOUR_LINES[this.nightN - 1][hour];
+      if (line) this.say(line, C.dim);
+    }
 
-    g.clear();
-    const cells = Math.ceil(p / 10);                             
-    for (let i = 0; i < 10; i++) g.fillStyle(i < cells ? (p < 22 ? 0xc6574d : 0x8fc0aa) : 0x1b2724, i < cells ? 0.95 : 0.8).fillRect(790 + i * 14.4, 26, 11, 14);
-    const red = stage >= 3 && Math.sin(time * 6) > -0.3;         
-    g.fillStyle(red ? 0xff3a30 : 0x2a1412, 1).fillCircle(766, 32, 8); g.lineStyle(1, 0x000000, 0.7).strokeCircle(766, 32, 8);
-    this.thumbs.forEach((im, i) => { g.lineStyle(i === this.cam ? 2 : 1, i === this.cam ? 0xe6f0eb : 0x3d4f4a, i === this.cam ? 1 : 0.9).strokeRect(im.x, im.y, 112, 63); });   
-    if (this.mini) {                                                // recharge bar
-      const m = this.mini, bx = 480 - BAR / 2;
-      g.fillStyle(0x040808, 0.85).fillRoundedRect(bx - 20, 380, BAR + 40, 64, 6).lineStyle(1, 0x3d554d, 1).strokeRoundedRect(bx - 20, 380, BAR + 40, 64, 6);
-      g.fillStyle(0x16221f, 1).fillRect(bx, 414, BAR, 14); g.fillStyle(0x2e9a6b, 1).fillRect(bx + m.zone, 414, ZONE, 14); g.fillStyle(0xf0f5f2, 1).fillRect(bx + m.x, 410, 6, 22);
-      this.miniText.setText(`RECHARGE  -  PRESS SPACE IN THE GREEN BAND   ${m.attempt}/3`);
-    } else this.miniText.setText('');
+    if (this.power.out && this.lit) { this.lit = false; }
+    if (this.power.out && !this.warnedOut) { this.warnedOut = true; this.say('IR CELL EMPTY. Recharge it [C].', C.red); audio.play('buzz', { vol: 0.4 }); }
+    if (!this.power.out) this.warnedOut = false;
+    this.power.update(dt, this.lit ? LAMP.drain : 0);
 
-    if (this.debug.visible) {
-      const e = ENTITY_STAGES[this.ent.stage];
-      this.debug.setText([
-        `ANOMALY cam${this.cam + 1}: ${an ? `${an.id} ${an.d ? '(dangerous)' : '(harmless)'}` : 'none'}`,
-        o ? `  asset=${o.key} x=${Math.round(W * o.x)} y=${Math.round(H * o.y)} scale=${(o.scale * K).toFixed(3)} angle=${o.angle || 0}` : '',
-        `ENTITY stage=${this.ent.stage} ${e ? `cam${e.cam + 1} x=${Math.round(W * e.x)} y=${Math.round(H * e.y)} scale=${(e.scale * K).toFixed(3)} alpha=${e.alpha}` : '(inside the office)'}`,
-        `next anomaly in ${(this.an.t || 0).toFixed(1)}s`].join('\n'));
+    this.staticT = Math.max(0, this.staticT - dt);
+    this.lockT = Math.max(0, this.lockT - dt);
+    this.flickerT = Math.max(0, this.flickerT - dt);
+    this.rechargeCool = Math.max(0, this.rechargeCool - dt);
+    if (this.sealT > 0) { this.sealT = Math.max(0, this.sealT - dt); if (this.sealT === 0) this.doorCool = DOOR.cooldown; }
+    else this.doorCool = Math.max(0, this.doorCool - dt);
+    this.recharge.update(dt);
+    this.report.update(dt);
+    if (this.sub) this.updateSub(dt);
+
+    // Ringing phone / intercom.
+    if (this.call) {
+      this.ringT -= dt;
+      if (this.ringT <= 0) {
+        this.ringT = 3;
+        if (this.call.voice) audio.play('intercom', { vol: 0.5 }); else audio.play('phone', { vol: 0.55 });
+      }
+      if (this.clock.t > this.call.exp) this.ignore();
+    }
+
+    // Anomalies.
+    for (const a of this.an.update(dt, hour, this.cam)) {
+      this.stats.missed += 1;
+      this.say(`MISSED on CAM 0${a.cam + 1}: ${a.text}.`, C.red);
+      this.mistake('missed');
+    }
+    for (const a of this.an.spawned.splice(0)) {
+      // Things that appear on the feed you are watching get a quiet tell: a hitch in the signal.
+      if (a.cam === this.cam) this.staticT = Math.max(this.staticT, 0.12);
+    }
+    // A room making a sound is heard only on its own camera.
+    const snd = !this.breakerDown && !this.final ? active?.sound : null;
+    if (snd) {
+      const key = snd === 'stalk' ? 'stalk1' : snd;
+      audio.loop('anom', key, { vol: snd === 'wail' ? 0.4 : 0.55, fade: 0.4, channel: 'sfx' });
+    } else audio.stopLoop('anom', 0.3);
+
+    // Heartbeat when it is close.
+    if (this.ent.stage >= 3 && !this.final) audio.loop('heart', 'heart', { vol: 0.35, fade: 2, channel: 'sfx', rate: 1.15 });
+    else if (this.final && this.final.phase !== 'after') audio.loop('heart', 'heart', { vol: 0.6, fade: 0.5, channel: 'sfx', rate: 1.6 });
+    else audio.stopLoop('heart', 2);
+
+    if (this.final) this.updateFinal(dt);
+    this.director.update(dt, { t: this.clock.t, hour, stage: this.ent.stage, lit: this.lit, cam: this.cam, night: this.nightN, busy: this.busy() });
+
+    if (DEBUG && this.debugText.visible) {
+      this.debugText.setText([
+        `t=${this.clock.t.toFixed(0)} stage=${this.ent.stage} next=${this.an.timer.toFixed(1)}`,
+        ...Object.values(this.an.active).map((a) => `cam${a.cam + 1} ${a.id} [${a.cat}] ${a.age.toFixed(0)}s`)
+      ].join('\n'));
     }
   }
 }
+
