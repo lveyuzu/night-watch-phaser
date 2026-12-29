@@ -5,7 +5,7 @@ export const BRIEFING = [
   ['REPORT  [R]', 'Pick what changed: OBJECT, LIGHT, DOOR, FIGURE or AUDIO. Wrong guesses lock the console.'],
   ['IR LAMP  [F]', 'Aim with the mouse. Some things only show in infrared. The cell drains.'],
   ['RECHARGE  [C]', 'Hit SPACE in the band three times to calibrate the cell.'],
-  ['THE PATIENT', 'Every miss or false report brings it one room closer. It is not an anomaly. Do not report it.']
+  ['THE PATIENT', 'A pale veiled figure. Every miss or false report brings it one room closer. It is not an anomaly. Do not report it.']
 ];
 
 export const NIGHT_INTRO = [

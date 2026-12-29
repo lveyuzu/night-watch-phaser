@@ -62,10 +62,11 @@ export const DOOR = { sealTime: 6, cooldown: 14 };
 // Each stage is drawn on one camera, getting closer to the office.
 export const PATIENT_STAGES = [
   null,
-  // The Patient is a face in the dark: far doorway, side door, then right at the lens.
-  { cam: 2, x: 503, y: 414, h: 74, alpha: 0.95, tint: 0xc4ccc8 },
-  { cam: 1, x: 398, y: 476, h: 175, alpha: 0.85, tint: 0x7f8884 },
-  { cam: 0, x: 812, y: 560, h: 430, alpha: 1, tint: 0xb3bcb8 }
+  // The Patient (the resident): a pale veiled figure, always the same shape so it is never
+  // mistaken for an anomaly. Far doorway, mid corridor, then standing between the beds.
+  { cam: 2, x: 503, y: 404, h: 82, alpha: 0.85, tint: 0xb4bdb9 },
+  { cam: 1, x: 420, y: 478, h: 200, alpha: 0.78, tint: 0x8d9793 },
+  { cam: 0, x: 600, y: 520, h: 330, alpha: 0.75, tint: 0x7f8985 }
 ];
 export const PATIENT_MOVES = [
   '',

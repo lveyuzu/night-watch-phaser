@@ -31,6 +31,8 @@ export default class Office extends Phaser.Scene {
 
   create() {
     this._leaving = false;
+    this.residentSeen = {};
+    this.residentWarnT = 0;
     this.cameras.main.fadeIn(800, 0, 0, 0);
     this.clock = new GameClock(this.cfg.hourLen);
     this.power = new PowerManager(100);
@@ -478,7 +480,8 @@ export default class Office extends Phaser.Scene {
       micPeak: Boolean(a?.sound),
       subtitle: this.subtitle(),
       countdown: this.final && (this.final.phase === 'knock' || this.final.phase === 'voice') ? this.final.t : 0,
-      prompt: this.recharge.active ? '' : this.power.out ? 'IR CELL EMPTY  ·  RECHARGE [C]'
+      prompt: this.recharge.active ? '' : this.residentWarnT > 0 ? 'THE VEILED FIGURE IS THE PATIENT  ·  DO NOT REPORT IT'
+        : this.power.out ? 'IR CELL EMPTY  ·  RECHARGE [C]'
         : !this.lit && this.clock.t < 25 && !this.breakerDown ? 'PRESS [F] FOR THE IR LAMP' : ''
     };
   }
@@ -497,6 +500,14 @@ export default class Office extends Phaser.Scene {
       staticT: this.staticT, lost: this.breakerDown, lostText: 'BREAKER TRIPPED  ·  RESET IN EAST CORRIDOR [B]',
       flicker: this.flickerT > 0 ? Math.random() * 0.35 : 0
     });
+    // First sight of the Patient at each new position: say plainly that it is not an anomaly.
+    this.residentWarnT = Math.max(0, (this.residentWarnT || 0) - dt);
+    this.residentSeen = this.residentSeen || {};
+    if (!this.breakerDown && this.patientOn(this.cam) && !this.residentSeen[this.ent.stage]) {
+      this.residentSeen[this.ent.stage] = true;
+      this.residentWarnT = 5;
+      this.say('The veiled figure is the Patient. It is not an anomaly. Do not report it.', C.amber);
+    }
     this.hud.update(this.snapshot(time));
     if (this.paused || this.over || this.intro) return;
 

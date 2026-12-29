@@ -58,7 +58,6 @@ export const ANOMALIES = [
   { id: 'wash_figure', cam: 3, cat: 'figure', text: 'someone standing by the bath', figure: { x: 388, y: 302, h: 160 } },
   { id: 'wash_eyes', cam: 3, cat: 'figure', text: 'something inside the stall', eyes: { x: 716, y: 236 } },
   { id: 'wash_flicker', cam: 3, cat: 'light', text: 'the washroom tube is flickering', layers: 'wash_lamp', flicker: true },
-  { id: 'wash_face', cam: 3, cat: 'figure', text: 'a face in the stall', sprites: [{ key: 'knocker', x: 716, y: 262, h: 130, tint: 0x8e9893, ir: true, crop: [160, 0, 314, 313] }] },
   { id: 'wash_seep', cam: 3, cat: 'object', text: 'something seeping down the tiles' },
   { id: 'wash_breath', cam: 3, cat: 'audio', text: 'breathing in the stalls', sound: 'breath' }
 ];

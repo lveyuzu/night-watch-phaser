@@ -6,7 +6,7 @@ import { W, H, LAMP, PATIENT_STAGES, C } from '../config/game.js';
 import LAYERS from '../config/anomaly-layers.json';
 import { text } from '../ui/theme.js';
 
-const SIL_H = 419, PATIENT_H = 313;
+const SIL_H = 419, RESIDENT_H = 667;
 const ROOM_TINT = 0xb6c7c1;
 
 export default class CameraFeed {
@@ -16,8 +16,8 @@ export default class CameraFeed {
     this.layers = [0, 1].map(() => scene.add.image(0, 0, 'cam0').setOrigin(0).setDepth(2).setVisible(false).setTint(ROOM_TINT));
     this.figure = scene.add.image(0, 0, 'silhouette').setOrigin(0.5, 1).setDepth(3).setVisible(false);
     this.sprites = [0, 1].map(() => scene.add.image(0, 0, 'silhouette').setDepth(3.1).setVisible(false));
-    this.patient = scene.add.image(0, 0, 'patient').setOrigin(0.5, 1).setDepth(3.2).setVisible(false);
-    this.glimpse = scene.add.image(W / 2, H + 30, 'patient').setOrigin(0.5, 1).setDepth(3.4).setVisible(false).setTint(0x9aa49f);
+    this.patient = scene.add.image(0, 0, 'resident').setOrigin(0.5, 1).setDepth(3.2).setVisible(false);
+    this.glimpse = scene.add.image(W / 2, H + 60, 'resident').setOrigin(0.5, 1).setDepth(3.4).setVisible(false).setTint(0x9aa49f);
     this.irGlow = scene.add.image(0, 0, 'beam').setDepth(4).setBlendMode(Phaser.BlendModes.ADD).setTint(0x9fd8c0).setVisible(false);
     this.dark = scene.add.renderTexture(0, 0, W, H).setOrigin(0).setDepth(5);
     this.brush = scene.make.image({ key: 'beam', add: false });
@@ -32,7 +32,7 @@ export default class CameraFeed {
 
   showGlimpse(stageTint = 0x9aa49f) {
     this.glimpseT = 0.26;
-    this.glimpse.setTint(stageTint).setScale(1.25).setX(W * (0.35 + Math.random() * 0.3));
+    this.glimpse.setTint(stageTint).setScale(0.6, 0.75).setAlpha(0.8).setX(W * (0.35 + Math.random() * 0.3));
   }
 
   drawSprites(a, s) {
@@ -95,8 +95,8 @@ export default class CameraFeed {
     const showP = Boolean(p && p.cam === s.cam);
     this.patient.setVisible(showP);
     if (showP) {
-      const sc = (p.h / PATIENT_H) * (1 + Math.sin(time * 2.1) * 0.01);
-      this.patient.setPosition(p.x + this.view.x, p.y).setScale(sc).setTint(p.tint).setAlpha(p.alpha);
+      const sc = (p.h / RESIDENT_H) * (1 + Math.sin(time * 2.1) * 0.01);
+      this.patient.setPosition(p.x + this.view.x, p.y).setScale(sc * 0.8, sc).setTint(p.tint).setAlpha(p.alpha);
     }
     this.glimpseT = Math.max(0, this.glimpseT - dt);
     this.glimpse.setVisible(this.glimpseT > 0);

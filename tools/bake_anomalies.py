@@ -159,6 +159,54 @@ SPEC = {
 }
 
 
+# The resident: a veiled "spirit" figure from Frederick Hudson's spirit photographs (1872),
+# The Metropolitan Museum of Art, Open Access (CC0). Downloaded once into .asset-cache/.
+RESIDENT_SRC = ('https://upload.wikimedia.org/wikipedia/commons/4/49/'
+                '-Album_of_Spirit_Photographs-_MET_DP204723.jpg')
+RESIDENT_CROP = (1150, 2080, 1670, 2840)
+RESIDENT_POLY = [(125, 100), (150, 66), (210, 62), (250, 90), (290, 140), (310, 230), (330, 320),
+                 (360, 380), (410, 430), (445, 500), (460, 580), (450, 640), (420, 690), (300, 715),
+                 (150, 715), (100, 690), (60, 640), (40, 570), (35, 470), (45, 380), (70, 300),
+                 (100, 240), (115, 200), (120, 150)]
+
+
+def bake_resident():
+    """Cut the veiled figure out of the scan by a hand-traced outline, greyscale it, deepen
+    the hollow under the hood and let the hem dissolve into the dark."""
+    import urllib.request
+    cache = os.path.join(ROOT, '.asset-cache')
+    os.makedirs(cache, exist_ok=True)
+    path = os.path.join(cache, 'spirit_album_met_dp204723.jpg')
+    if not os.path.exists(path):
+        req = urllib.request.Request(RESIDENT_SRC, headers={'User-Agent': 'night-watch-asset-build/1.0'})
+        with urllib.request.urlopen(req) as r, open(path, 'wb') as f:
+            f.write(r.read())
+    src = Image.open(path).convert('RGB').crop(RESIDENT_CROP)
+    g = ImageEnhance.Contrast(src.convert('L')).enhance(1.6)
+    g = g.point(lambda v: int(255 * (v / 255) ** 1.4))   # darker folds, the veil still glows
+    m = Image.new('L', src.size, 0)
+    ImageDraw.Draw(m).polygon(RESIDENT_POLY, fill=255)
+    # Volume: darken toward the outline, so the veil reads as cloth over a body.
+    rim = m.filter(ImageFilter.GaussianBlur(28)).point(lambda v: int(90 + 165 * (v / 255) ** 0.8))
+    # Overhead light: the hood glows, the hem sinks into shadow.
+    top = Image.linear_gradient('L').resize(src.size).point(lambda v: int(255 - 0.45 * v))
+    # The void under the hood where a face should be.
+    void = Image.new('L', src.size, 255)
+    ImageDraw.Draw(void).polygon([(186, 96), (214, 92), (236, 128), (234, 176), (212, 190), (194, 160)], fill=105)
+    void = void.filter(ImageFilter.GaussianBlur(11))
+    for shade in (rim, top, void):
+        g = ImageChops.multiply(g, shade)
+    m = m.filter(ImageFilter.GaussianBlur(3))
+    hem = Image.linear_gradient('L').resize(src.size).point(lambda v: 255 if v < 190 else max(0, int(255 - (v - 190) * 3.9)))
+    m = ImageChops.multiply(m, hem)
+    out = Image.merge('RGBA', (g, g, g, m))
+    out = out.crop(out.getbbox())
+    dest = os.path.join(ROOT, 'public', 'assets', 'entity')
+    os.makedirs(dest, exist_ok=True)
+    out.save(os.path.join(dest, 'resident.png'), optimize=True)
+    print('resident.png', out.size)
+
+
 def bake_patient():
     """The Patient: the woman from knockingcamera.png without the raised arm, desaturated,
     with the cut-off bottom dissolving into the dark so she can rise out of any shadow."""
@@ -194,6 +242,7 @@ def main():
     with open(os.path.join(ROOT, 'src', 'config', 'anomaly-layers.json'), 'w') as f:
         json.dump(manifest, f, indent=1)
     bake_patient()
+    bake_resident()
     print(f'{len(manifest)} anomalies baked into {OUT}, plus entity/patient.png')
 
 

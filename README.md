@@ -80,4 +80,4 @@ Open with `?debug` to enable: **J** cycles anomalies on the current camera, **K*
 
 ## Credits
 
-See [AUDIO_SOURCES.md](./AUDIO_SOURCES.md) for sound and font licenses. The camera photos, silhouette, jumpscare and knocking-camera images came with the original project; the Patient (`assets/entity/patient.png`) is cut from the knocking-camera image by `tools/bake_anomalies.py`. The old drawn creature is kept in `art-source/unused/` and is no longer used.
+See [AUDIO_SOURCES.md](./AUDIO_SOURCES.md) for sound and font licenses. The camera photos, silhouette, jumpscare and knocking-camera images came with the original project; the Patient is a veiled figure from an 1872 public-domain spirit photograph (The Met, CC0), cut out by `tools/bake_anomalies.py`; the face cut from the knocking-camera image (`assets/entity/patient.png`) appears only in close-up death scenes. The old drawn creature is kept in `art-source/unused/` and is no longer used.

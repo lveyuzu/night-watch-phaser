@@ -33,5 +33,6 @@ License: [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). The author a
 ## Art
 
 - The four camera photos, `silhouette.png`, `jumpscare.png` and `knockingcamera.png` came with the original project and are unchanged. Anomaly overlays, stains and the Patient cut-out are made from those images by `tools/bake_anomalies.py`.
+- **The Patient (resident)** is the veiled "spirit" figure from Frederick Hudson's *Album of Spirit Photographs* (1872), [The Metropolitan Museum of Art, DP204723](https://commons.wikimedia.org/wiki/File:-Album_of_Spirit_Photographs-_MET_DP204723.jpg), Open Access, CC0. `tools/bake_anomalies.py` downloads the scan, cuts the figure out along a hand-traced outline and shades it (`public/assets/entity/resident.png`). The woman from `knockingcamera.png` now appears only in close-up death scenes.
 - The OSD icon sheet (`public/assets/ui/osd-icons.png`) is original pixel art, drawn with the codixel tool (`tools/osd-icons.cjs`).
 - The HorrorSciFi facility pack is no longer used in game. It is kept in `art-source/facility/`. Keep the pack's own license with it if you ever ship it.

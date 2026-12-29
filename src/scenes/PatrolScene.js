@@ -26,7 +26,7 @@ export default class Patrol extends Phaser.Scene {
 
     this.view = this.add.image(W / 2, H * 0.56, 'cam1').setOrigin(VP.x / 960, VP.y / 540).setTint(0x9fb0aa);
     this.far = this.add.image(0, 0, 'silhouette').setOrigin(0.5, 1).setTint(0x050707).setVisible(false);
-    this.it = this.add.image(0, 0, 'patient').setOrigin(0.5, 1).setTint(0xa3aca8).setVisible(false);
+    this.it = this.add.image(0, 0, 'resident').setOrigin(0.5, 1).setTint(0x8d9793).setAlpha(0.85).setVisible(false);
     this.panel = this.add.graphics();
     this.glow = this.add.image(0, 0, 'beam').setBlendMode(Phaser.BlendModes.ADD).setTint(0xf2e6c8).setAlpha(0.12);
     this.dark = this.add.renderTexture(0, 0, W, H).setOrigin(0);
@@ -139,12 +139,11 @@ export default class Patrol extends Phaser.Scene {
     this.back = this.k.SPACE.isDown;
     const itH = Phaser.Math.Linear(700, 60, Phaser.Math.Clamp(this.d / 0.75, 0, 1));
     const itX = W / 2 + Math.sin(time * 0.9) * 14, itY = H * 0.56 + 40 + itH * 0.12;
-    // Only her face and hair, hanging at head height out of the dark.
-    this.it.setVisible(this.back).setPosition(itX, itY - itH * 0.42).setScale((itH * 0.55) / this.it.height);
+    this.it.setVisible(this.back).setPosition(itX, itY).setScale((itH / this.it.height) * 0.8, itH / this.it.height);
 
     let lit = false;
     if (this.back && this.light) {
-      const cy = itY - itH * 0.72;
+      const cy = itY - itH * 0.6;
       lit = Phaser.Math.Distance.Between(px, py, itX, cy) < BEAM * 0.6 + itH * 0.2;
     }
     if (lit) this.d = Math.min(this.gap + 0.25, this.d + PATROL.litPush * dt);

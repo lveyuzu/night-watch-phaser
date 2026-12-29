@@ -24,6 +24,7 @@ export default class Boot extends Phaser.Scene {
 
     for (let i = 0; i < 4; i++) this.load.image(`cam${i}`, `assets/cams/cam${i}.jpg`);
     this.load.image('patient', 'assets/entity/patient.png');
+    this.load.image('resident', 'assets/entity/resident.png');
     this.load.image('silhouette', 'assets/cams/silhouette.png');
     this.load.image('jumpscare', 'assets/cams/jumpscare.png');
     this.load.image('knocker', 'assets/cams/knockingcamera.png');
